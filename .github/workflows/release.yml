@@ -92,7 +92,7 @@ jobs:
           elif [ "$RUNNER_OS" = "macOS" ]; then
             cp "build/bin/MyTools.app/Contents/MacOS/mytools" mytools
           else
-            cp "build/bin/mytools-linux-${{ matrix.goarch }}" mytools
+            cp build/bin/mytools mytools
           fi
 
       - name: Package
