@@ -4,30 +4,26 @@ vars:
   APP_NAME: "mytools"
   BIN_DIR: "bin"
   PACKAGE_MANAGER: '{{.PACKAGE_MANAGER | default "yarn"}}'
-  VITE_PORT: '{{.WAILS_VITE_PORT | default 9245}}'
-  GOOS: '{{.GOOS | default OS}}'
-
-includes:
-  common: ./build/Taskfile.yml
-  windows: ./build/windows/Taskfile.yml
 
 tasks:
   build:
-    summary: 构建桌面应用
+    summary: 构建应用
     cmds:
-      - task: "{{.GOOS}}:build"
+      - wails build
 
   package:
-    summary: 打包安装程序
+    summary: 打包安装程序（仅 Windows）
     cmds:
-      - task: "{{.GOOS}}:package"
+      - wails build -nsis
 
   run:
-    summary: 运行桌面应用
+    summary: 运行构建后的应用
+    deps:
+      - build
     cmds:
-      - task: "{{.GOOS}}:run"
+      - '{{.BIN_DIR}}/{{.APP_NAME}}.exe'
 
   dev:
     summary: 以开发模式运行（前端热更新）
     cmds:
-      - wails3 dev -config ./build/config.yml -port {{.VITE_PORT}}
+      - wails dev

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
 	"os"
 	"path/filepath"
@@ -8,8 +9,7 @@ import (
 	"time"
 
 	"github.com/adrg/xdg"
-	"github.com/wailsapp/wails/v3/pkg/application"
-	"github.com/wailsapp/wails/v3/pkg/events"
+	"github.com/wailsapp/wails/v2/pkg/runtime"
 )
 
 const (
@@ -59,47 +59,74 @@ func saveWindowState(st *windowState) {
 	_ = os.WriteFile(stateFile(), data, 0o644)
 }
 
-func captureWindowState(win *application.WebviewWindow) *windowState {
-	st := &windowState{Maximised: win.IsMaximised()}
+func captureWindowState(ctx context.Context) *windowState {
+	st := &windowState{Maximised: runtime.WindowIsMaximised(ctx)}
 	if st.Maximised {
 		st.Width = defaultWindowWidth
 		st.Height = defaultWindowHeight
 	} else {
-		st.Width, st.Height = win.Size()
-		st.X, st.Y = win.Position()
+		st.Width, st.Height = runtime.WindowGetSize(ctx)
+		st.X, st.Y = runtime.WindowGetPosition(ctx)
 	}
 	return st
 }
 
-func trackWindowState(win *application.WebviewWindow) {
-	var (
-		mu    sync.Mutex
-		timer *time.Timer
-	)
+type windowStateTracker struct {
+	ctx  context.Context
+	mu   sync.Mutex
+	last windowState
 
-	debouncedSave := func() {
-		mu.Lock()
-		defer mu.Unlock()
-		if timer != nil {
-			timer.Stop()
-		}
-		timer = time.AfterFunc(500*time.Millisecond, func() {
-			saveWindowState(captureWindowState(win))
-		})
+	stopOnce sync.Once
+	stopCh   chan struct{}
+	doneCh   chan struct{}
+}
+
+func newWindowStateTracker(ctx context.Context, initial *windowState) *windowStateTracker {
+	t := &windowStateTracker{
+		ctx:    ctx,
+		stopCh: make(chan struct{}),
+		doneCh: make(chan struct{}),
 	}
-
-	save := func() {
-		mu.Lock()
-		if timer != nil {
-			timer.Stop()
-		}
-		mu.Unlock()
-		saveWindowState(captureWindowState(win))
+	if initial != nil {
+		t.last = *initial
 	}
+	return t
+}
 
-	win.OnWindowEvent(events.Common.WindowClosing, func(*application.WindowEvent) { save() })
-	win.OnWindowEvent(events.Common.WindowMaximise, func(*application.WindowEvent) { save() })
-	win.OnWindowEvent(events.Common.WindowUnMaximise, func(*application.WindowEvent) { save() })
-	win.OnWindowEvent(events.Common.WindowDidMove, func(*application.WindowEvent) { debouncedSave() })
-	win.OnWindowEvent(events.Common.WindowDidResize, func(*application.WindowEvent) { debouncedSave() })
+func (t *windowStateTracker) start() {
+	go func() {
+		defer close(t.doneCh)
+		ticker := time.NewTicker(500 * time.Millisecond)
+		defer ticker.Stop()
+		for {
+			select {
+			case <-t.stopCh:
+				return
+			case <-ticker.C:
+				t.saveNow()
+			}
+		}
+	}()
+}
+
+func (t *windowStateTracker) stop() {
+	t.stopOnce.Do(func() {
+		close(t.stopCh)
+	})
+	<-t.doneCh
+}
+
+func (t *windowStateTracker) saveNow() {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+
+	if runtime.WindowIsMinimised(t.ctx) {
+		return
+	}
+	st := captureWindowState(t.ctx)
+	if *st == t.last {
+		return
+	}
+	saveWindowState(st)
+	t.last = *st
 }

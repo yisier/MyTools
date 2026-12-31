@@ -1,0 +1,21 @@
+{
+  "$schema": "https://wails.io/schemas/config.v2.json",
+  "name": "MyTools",
+  "outputfilename": "mytools",
+  "frontend:dir": ".",
+  "wailsjsdir": "build/wailsjs",
+  "frontend:install": "yarn install",
+  "frontend:build": "yarn build",
+  "frontend:dev:watcher": "yarn dev",
+  "frontend:dev:serverUrl": "auto",
+  "author": {
+    "name": "yisier"
+  },
+  "info": {
+    "companyName": "yisier",
+    "productName": "MyTools",
+    "productVersion": "0.0.3",
+    "copyright": "(c) 2026, yisier",
+    "comments": "常用开发者工具集合"
+  }
+}

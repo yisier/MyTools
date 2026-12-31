@@ -1,22 +1,35 @@
 <template>
-    <aside class="sidebar">
+    <aside class="sidebar" :class="{ collapsed }">
         <nav class="sidebar-nav">
             <div v-for="group in groups" :key="group.key" class="nav-group">
                 <div class="nav-group-title">{{ $t(group.titleKey) }}</div>
-                <router-link
+                <a
                     v-for="item in group.items"
                     :key="item.path"
-                    :to="'/' + currentLang + item.path"
+                    :href="'/' + currentLang + item.path"
                     class="nav-item"
                     :class="{ active: isActive(item.path) }"
+                    :title="collapsed ? $t(item.nameKey) : undefined"
+                    @click.prevent="openTool(item)"
                 >
                     <el-icon :size="16"><component :is="item.icon" /></el-icon>
                     <span class="nav-item-label">{{ $t(item.nameKey) }}</span>
-                </router-link>
+                </a>
             </div>
         </nav>
 
         <div class="sidebar-footer">
+            <button
+                class="lang-btn collapse-btn"
+                :title="collapsed ? $t('sidebar.expand') : $t('sidebar.collapse')"
+                @click="toggleCollapse"
+            >
+                <el-icon :size="14">
+                    <Expand v-if="collapsed" />
+                    <Fold v-else />
+                </el-icon>
+                <span>{{ collapsed ? $t('sidebar.expand') : $t('sidebar.collapse') }}</span>
+            </button>
             <el-dropdown trigger="click" popper-class="theme-dropdown" @command="changeTheme">
                 <button class="lang-btn">
                     <el-icon :size="14">
@@ -93,9 +106,12 @@ import {
     EditPen,
     Sunny,
     Moon,
-    Monitor
+    Monitor,
+    Fold,
+    Expand
 } from '@element-plus/icons-vue'
 import { getThemeMode, setThemeMode, THEME_MODES } from '@/theme'
+import { openTab } from '@/tabs'
 
 const route = useRoute()
 const router = useRouter()
@@ -143,8 +159,19 @@ function isActive(path) {
     return current === target || (path === '' && (current === '/' + currentLang.value || current === '/'))
 }
 
-function goHome() {
-    router.push('/' + currentLang.value)
+function openTool(item) {
+    const tab = openTab(item.path, item.nameKey)
+    router.push({
+        path: '/' + currentLang.value + item.path,
+        query: { tab: tab.id }
+    })
+}
+
+const collapsed = ref(localStorage.getItem('sidebarCollapsed') === '1')
+
+function toggleCollapse() {
+    collapsed.value = !collapsed.value
+    localStorage.setItem('sidebarCollapsed', collapsed.value ? '1' : '0')
 }
 
 const options = [
@@ -164,7 +191,7 @@ const currentLabel = computed(() => {
 function changeLocale(v) {
     localStorage.setItem('language', v)
     const newPath = route.path.replace(/^\/[^/]*/, '/' + v)
-    router.push(newPath)
+    router.push({ path: newPath, query: route.query })
     i18n.locale.value = v
 }
 
@@ -196,6 +223,43 @@ function changeTheme(v) {
     flex-direction: column;
     background: var(--el-bg-color);
     border-right: 1px solid var(--el-border-color-light);
+    transition: width 0.18s ease;
+}
+
+.sidebar.collapsed {
+    width: 60px;
+}
+
+.sidebar.collapsed .nav-group-title {
+    visibility: hidden;
+    height: 0;
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+}
+
+.sidebar.collapsed .nav-item {
+    justify-content: center;
+    padding: 8px 0;
+    gap: 0;
+}
+
+.sidebar.collapsed .nav-item-label {
+    display: none;
+}
+
+.sidebar.collapsed .sidebar-footer {
+    padding: 8px 6px;
+}
+
+.sidebar.collapsed .lang-btn {
+    justify-content: center;
+    padding: 6px 0;
+}
+
+.sidebar.collapsed .lang-btn span,
+.sidebar.collapsed .lang-btn .caret {
+    display: none;
 }
 
 .sidebar-brand {

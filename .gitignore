@@ -29,3 +29,6 @@ wails_windows_*.syso
 *.njsproj
 *.sln
 *.sw?
+
+# Wails build output
+build/wailsjs/

@@ -1,4 +1,8 @@
 {
+  "sidebar": {
+    "collapse": "Collapse sidebar",
+    "expand": "Expand sidebar"
+  },
   "devTool": "Developer Tools",
   "home": "Home",
   "search": "Search tools",

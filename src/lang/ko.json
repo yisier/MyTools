@@ -1,4 +1,8 @@
 {
+    "sidebar": {
+        "collapse": "사이드바 접기",
+        "expand": "사이드바 펼치기"
+    },
     "devTool": "개발자 도구",
     "home": "홈",
     "search": "도구 검색",

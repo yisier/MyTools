@@ -5,12 +5,13 @@
   <key>CFBundleName</key><string>MyTools</string>
   <key>CFBundleDisplayName</key><string>MyTools</string>
   <key>CFBundleIdentifier</key><string>com.yisier.mytools</string>
-  <key>CFBundleVersion</key><string>{{VERSION}}</string>
-  <key>CFBundleShortVersionString</key><string>{{VERSION}}</string>
-  <key>CFBundleExecutable</key><string>MyTools</string>
+  <key>CFBundleVersion</key><string>{{.Info.ProductVersion}}</string>
+  <key>CFBundleShortVersionString</key><string>{{.Info.ProductVersion}}</string>
+  <key>CFBundleExecutable</key><string>mytools</string>
   <key>CFBundlePackageType</key><string>APPL</string>
-  <key>CFBundleIconFile</key><string>icon</string>
+  <key>CFBundleIconFile</key><string>iconfile</string>
   <key>LSMinimumSystemVersion</key><string>11.0</string>
   <key>NSHighResolutionCapable</key><true/>
+  <key>NSHumanReadableCopyright</key><string>(c) 2026, yisier</string>
 </dict>
 </plist>

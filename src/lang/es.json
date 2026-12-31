@@ -1,4 +1,8 @@
 {
+    "sidebar": {
+        "collapse": "Contraer barra lateral",
+        "expand": "Expandir barra lateral"
+    },
     "devTool": "Herramienta de desarrollador",
     "home": "Inicio",
   "search": "Buscar herramientas",

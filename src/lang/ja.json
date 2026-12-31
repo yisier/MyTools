@@ -1,4 +1,8 @@
 {
+    "sidebar": {
+        "collapse": "サイドバーを折りたたむ",
+        "expand": "サイドバーを展開"
+    },
     "devTool": "開発者ツール",
     "home": "ホーム",
     "search": "ツールを検索",

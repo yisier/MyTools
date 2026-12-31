@@ -7,11 +7,12 @@
     <section v-for="section in sections" :key="section.titleKey" class="home-section">
       <h2 class="section-title">{{ $t(section.titleKey) }}</h2>
       <div class="tool-grid">
-        <router-link
+        <a
           v-for="tool in section.tools"
           :key="tool.path"
-          :to="'/' + currentLang + tool.path"
+          :href="'/' + currentLang + tool.path"
           class="tool-card"
+          @click.prevent="openTool(tool)"
         >
           <div class="tool-icon">
             <el-icon :size="24"><component :is="tool.icon" /></el-icon>
@@ -20,7 +21,7 @@
             <div class="tool-name">{{ $t(tool.nameKey) }}</div>
             <div class="tool-desc">{{ $t(tool.descKey) }}</div>
           </div>
-        </router-link>
+        </a>
       </div>
     </section>
   </div>
@@ -28,8 +29,9 @@
 
 <script setup>
 import { computed } from 'vue'
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
+import { openTab } from '@/tabs'
 import {
   Document,
   DocumentCopy,
@@ -47,8 +49,17 @@ import {
 } from '@element-plus/icons-vue'
 
 const route = useRoute()
+const router = useRouter()
 const i18n = useI18n()
 const currentLang = computed(() => route.params.lang || i18n.locale.value)
+
+function openTool(tool) {
+  const tab = openTab(tool.path, tool.nameKey)
+  router.push({
+    path: '/' + currentLang.value + tool.path,
+    query: { tab: tab.id }
+  })
+}
 
 const sections = [
   {

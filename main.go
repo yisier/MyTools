@@ -1,72 +1,109 @@
 package main
 
 import (
+	"context"
 	"embed"
 	"log"
+	"sync"
 
-	"github.com/wailsapp/wails/v3/pkg/application"
+	"github.com/wailsapp/wails/v2"
+	"github.com/wailsapp/wails/v2/pkg/options"
+	"github.com/wailsapp/wails/v2/pkg/options/assetserver"
+	"github.com/wailsapp/wails/v2/pkg/runtime"
 )
 
 //go:embed all:dist
 var assets embed.FS
 
+var (
+	appCtxMu sync.RWMutex
+	appCtx   context.Context
+)
+
+func setAppContext(ctx context.Context) {
+	appCtxMu.Lock()
+	appCtx = ctx
+	appCtxMu.Unlock()
+}
+
+func getAppContext() context.Context {
+	appCtxMu.RLock()
+	ctx := appCtx
+	appCtxMu.RUnlock()
+	return ctx
+}
+
 func main() {
-	bg := application.NewRGB(255, 255, 255)
+	bg := options.NewRGB(255, 255, 255)
 	if isWindowsDark() {
-		bg = application.NewRGB(0x14, 0x14, 0x14)
+		bg = options.NewRGB(0x14, 0x14, 0x14)
 	}
 
-	var app *application.App
+	winState := loadWindowState()
+	width := defaultWindowWidth
+	height := defaultWindowHeight
+	if winState != nil {
+		width = winState.Width
+		height = winState.Height
+	}
 
-	app = application.New(application.Options{
-		Name:        "MyTools",
-		Description: "开发者工具箱",
-		Assets: application.AssetOptions{
-			Handler: application.AssetFileServerFS(assets),
+	var tracker *windowStateTracker
+
+	err := wails.Run(&options.App{
+		Title:            "MyTools",
+		Width:            width,
+		Height:           height,
+		MinWidth:         minWindowWidth,
+		MinHeight:        minWindowHeight,
+		StartHidden:      true,
+		BackgroundColour: bg,
+		AssetServer: &assetserver.Options{
+			Assets: assets,
 		},
-		SingleInstance: &application.SingleInstanceOptions{
-			UniqueID: "com.yisier.mytools",
-			OnSecondInstanceLaunch: func(data application.SecondInstanceData) {
-				if win, ok := app.Window.GetByName("main"); ok {
-					win.UnMinimise()
-					win.Show()
-					win.Focus()
+		SingleInstanceLock: &options.SingleInstanceLock{
+			UniqueId: "com.yisier.mytools",
+			OnSecondInstanceLaunch: func(data options.SecondInstanceData) {
+				ctx := getAppContext()
+				if ctx == nil {
+					return
 				}
+				runtime.WindowUnminimise(ctx)
+				runtime.WindowShow(ctx)
 			},
 		},
-		Mac: application.MacOptions{
-			ApplicationShouldTerminateAfterLastWindowClosed: true,
+		OnStartup: func(ctx context.Context) {
+			setAppContext(ctx)
+
+			if winState != nil {
+				if winState.Maximised {
+					runtime.WindowMaximise(ctx)
+				} else {
+					runtime.WindowSetPosition(ctx, winState.X, winState.Y)
+				}
+			} else {
+				runtime.WindowCenter(ctx)
+			}
+
+			// 恢复上次关闭时的窗口状态（位置/尺寸/最大化）。
+			tracker = newWindowStateTracker(ctx, winState)
+			tracker.start()
+		},
+		OnDomReady: func(ctx context.Context) {
+			runtime.WindowShow(ctx)
+		},
+		OnBeforeClose: func(ctx context.Context) bool {
+			if tracker != nil {
+				tracker.saveNow()
+			}
+			return false
+		},
+		OnShutdown: func(ctx context.Context) {
+			if tracker != nil {
+				tracker.stop()
+			}
 		},
 	})
 
-	winOpts := application.WebviewWindowOptions{
-		Name:             "main",
-		Title:            "MyTools",
-		MinWidth:         minWindowWidth,
-		MinHeight:        minWindowHeight,
-		BackgroundColour: bg,
-		URL:              "/",
-	}
-	// 恢复上次关闭时的窗口状态（最大化/尺寸/位置）
-	if st := loadWindowState(); st != nil {
-		winOpts.Width = st.Width
-		winOpts.Height = st.Height
-		winOpts.X = st.X
-		winOpts.Y = st.Y
-		winOpts.InitialPosition = application.WindowXY
-		if st.Maximised {
-			winOpts.StartState = application.WindowStateMaximised
-		}
-	} else {
-		winOpts.Width = defaultWindowWidth
-		winOpts.Height = defaultWindowHeight
-		winOpts.InitialPosition = application.WindowCentered
-	}
-
-	win := app.Window.NewWithOptions(winOpts)
-	trackWindowState(win)
-
-	err := app.Run()
 	if err != nil {
 		log.Fatal(err)
 	}
